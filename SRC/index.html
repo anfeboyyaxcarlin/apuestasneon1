@@ -581,39 +581,6 @@
             min-height: 20px;
         }
 
-        #microbit-controls {
-            position: fixed;
-            bottom: 20px;
-            right: 20px;
-            z-index: 1000;
-            background: rgba(0,0,0,0.7);
-            padding: 10px;
-            border-radius: 5px;
-            border: 1px solid var(--primary-color);
-            box-shadow: 0 0 10px var(--primary-color);
-        }
-
-        #connect-microbit {
-            background: var(--primary-color);
-            color: white;
-            border: none;
-            padding: 8px 15px;
-            border-radius: 4px;
-            cursor: pointer;
-            box-shadow: 0 0 5px var(--primary-color);
-        }
-
-        #connect-microbit:hover {
-            background: var(--accent-color);
-            box-shadow: 0 0 10px var(--accent-color);
-        }
-
-        #microbit-status {
-            margin-top: 5px;
-            font-size: 12px;
-            color: var(--text-color);
-        }
-
         /* Animations */
         @keyframes gradientShift {
             0% { background-position: 0% 50%; }
@@ -1019,13 +986,6 @@
         </div>
     </div>
 
-    <div id="microbit-controls">
-        <button id="connect-microbit">
-            <i class="fas fa-bluetooth-b"></i> Conectar micro:bit
-        </button>
-        <div id="microbit-status">Desconectado</div>
-    </div>
-
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdn.jsdelivr.net/particles.js/2.0.0/particles.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -1322,13 +1282,11 @@
                 balance += ganancia;
                 const winMessage = `🎉 ¡${ganador} gana ${finalScore}! Ganaste $${ganancia.toLocaleString()} (${odds.toFixed(2)}x)`;
                 showMessage(winMessage, "success");
-                if (serialPort) sendToMicrobit("WIN");
             } else {
                 balance -= betAmount;
                 ganancia = -betAmount;
                 const loseMessage = `😢 Perdiste $${betAmount.toLocaleString()}. ${teamA.nombre} ${finalScore} ${teamB.nombre} (${ganador})`;
                 showMessage(loseMessage, "error");
-                if (serialPort) sendToMicrobit("LOSE");
             }
             
             await updateBalanceInDB(); 
@@ -1457,7 +1415,6 @@
                 .eq('id', currentUserProfile.id);
             if (error) console.error("Error updating balance:", error);
             
-            if (serialPort) sendToMicrobit(`BALANCE:${balance}`);
             showTopUsers(); // Refresh leaderboard after balance update
         }
 
@@ -1573,51 +1530,6 @@
         }
 
 
-        // --- MICRO:BIT INTEGRATION (No changes needed) ---
-        let serialPort = null, reader = null, writer = null;
-        document.getElementById('connect-microbit').addEventListener('click', async () => {
-            try {
-                if (!('serial' in navigator)) { alert("Web Serial API no soportada."); return; }
-                serialPort = await navigator.serial.requestPort();
-                await serialPort.open({ baudRate: 115200 });
-                writer = serialPort.writable.getWriter();
-                document.getElementById('microbit-status').textContent = "Conectado ✓";
-                document.getElementById('connect-microbit').innerHTML = '<i class="fas fa-microchip"></i> Micro:bit listo';
-                listenToMicrobit();
-            } catch (error) {
-                console.error("Error de conexión:", error);
-                document.getElementById('microbit-status').textContent = "Error";
-            }
-        });
-        async function listenToMicrobit() {
-            if (!serialPort) return;
-            const decoder = new TextDecoderStream();
-            const inputStream = serialPort.readable.pipeThrough(decoder);
-            reader = inputStream.getReader();
-            try {
-                while (serialPort.readable) {
-                    const { value, done } = await reader.read();
-                    if (done) break;
-                    if (value) processMicrobitInput(value.trim());
-                }
-            } catch (error) {
-                console.error("Error lectura:", error);
-                document.getElementById('microbit-status').textContent = "Desconectado";
-            }
-        }
-        function processMicrobitInput(data) {
-            if (data === "L") { selectBet("A"); }
-            else if (data === "V") { selectBet("B"); }
-            else if (data === "E") { selectBet("draw"); }
-            else if (data === "P") { placeBet(); }
-            else if (data === "UP") { adjustBetAmount(1.5); }
-            else if (data === "DOWN") { adjustBetAmount(0.5); }
-        }
-        function sendToMicrobit(message) {
-            if (writer && message) {
-                writer.write(new TextEncoder().encode(message + "\n")).catch(console.error);
-            }
-        }
     </script>
 
 
